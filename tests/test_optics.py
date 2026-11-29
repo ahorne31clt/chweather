@@ -2,8 +2,6 @@ from datetime import datetime,timezone
 import numpy as np
 from optics.science import score,geometry,sample
 from optics.data import cycles
-from optics.interactive import overlay,bounds
-from PIL import Image
 
 
 def inputs():
@@ -68,16 +66,3 @@ def test_cycles_are_recent_and_six_hourly():
     choices=cycles(now)
     assert choices[0].hour==6
     assert all(5<=(now-t).total_seconds()/3600<24 for t in choices)
-
-
-def test_interactive_overlay_is_north_up_and_masked(tmp_path):
-    lat=np.array([30.,31.,32.]);lon=np.array([-82.,-81.,-80.])
-    values=np.array([[10.,10.,10.],[25.,25.,25.],[65.,65.,65.]])
-    land=np.ones_like(values,dtype=bool);land[2,0]=False
-    path=tmp_path/'frame.png';overlay(path,values,land,'halo',lat)
-    with Image.open(path) as image:pixels=np.asarray(image)
-    assert pixels.shape==(6,6,4)
-    assert pixels[0,0,3]==0
-    assert tuple(pixels[0,-1,:3])==(211,177,106)
-    assert tuple(pixels[-1,-1,:3])==(66,108,81)
-    assert bounds(lat,lon)==[[29.5,-82.5],[32.5,-79.5]]

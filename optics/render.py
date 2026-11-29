@@ -13,7 +13,7 @@ from sunset.render import BG,WHITE,SAGE,GREEN,GOLD
 from .science import PHENOMENA
 
 
-def render(path,root,key,region,lat,lon,values,geo,meta):
+def render(path,root,key,region,lat,lon,values,geo,meta,valid_time=None):
     plt.rcParams.update({'font.family':'DejaVu Sans','text.color':WHITE})
     fig=plt.figure(figsize=(16,9.2),dpi=125,facecolor=BG)
     try:
@@ -35,10 +35,14 @@ def render(path,root,key,region,lat,lon,values,geo,meta):
         clip=Path.make_compound_path(*geos_to_path(usa));artist.set_clip_path(PathPatch(clip,transform=ccrs.PlateCarree()._as_mpl_transform(ax)))
         ax.add_geometries(states,ccrs.PlateCarree(),facecolor='none',edgecolor='#080f0c',lw=.8,zorder=5)
         ax.add_geometries([usa],ccrs.PlateCarree(),facecolor='none',edgecolor='#9fb4ac',lw=.6,zorder=6)
-        fig.text(.02,.147,('HIGHEST HOURLY ENVIRONMENT CATEGORY' if key=='contrail' else 'BEST HOURLY INGREDIENT SCORE')+' / '+meta['valid_start_utc'][:16].replace('T',' ')+'Z TO '+meta['valid_end_utc'][:16].replace('T',' ')+'Z',color=SAGE,fontsize=9)
+        if valid_time is None:
+            caption=('HIGHEST HOURLY ENVIRONMENT CATEGORY' if key=='contrail' else 'BEST HOURLY INGREDIENT SCORE')+' / '+meta['valid_start_utc'][:16].replace('T',' ')+'Z TO '+meta['valid_end_utc'][:16].replace('T',' ')+'Z'
+        else:
+            caption=('ENVIRONMENT CATEGORY' if key=='contrail' else 'INGREDIENT SCORE')+' / VALID '+valid_time[:16].replace('T',' ')+'Z'
+        fig.text(.02,.147,caption,color=SAGE,fontsize=9)
         bar=fig.colorbar(artist,cax=fig.add_axes([.18,.104,.64,.018]),orientation='horizontal',ticks=[0,1,2,3] if key=='contrail' else [0,10,25,45,65,100]);bar.ax.tick_params(colors=WHITE,labelsize=8)
         if key=='contrail':bar.ax.set_xticklabels(['No qualifying layer','Formation only','Near saturation','Persistence environment'])
-        fig.text(.5,.069,'Conditional on an aircraft crossing the layer / not flight, halo or sundog odds' if key=='contrail' else 'Heuristic ingredient index / not a probability / best times vary by location',ha='center',fontsize=9)
+        fig.text(.5,.069,'Conditional on an aircraft crossing the layer / not flight, halo or sundog odds' if key=='contrail' else 'Heuristic ingredient index / not a probability / '+('best times vary by location' if valid_time is None else 'single forecast valid time'),ha='center',fontsize=9)
         fig.text(.02,.035,'Ice-crystal shape/orientation and optical depth are unresolved. No display is guaranteed. Never look directly at the Sun.',fontsize=8,color=SAGE)
         fig.text(.02,.014,'NOAA/NCEP / '+('Upper-air contrail environment' if key=='contrail' else meta['model'])+' / 0.25 degree scoring grid / CH Weather research guidance',fontsize=8,color=SAGE)
         fig.savefig(path,facecolor=BG)
