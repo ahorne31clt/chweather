@@ -1,0 +1,59 @@
+name: Hourly solar optics
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'optics/**'
+      - 'assets/optics.js'
+      - 'assets/optics.css'
+      - 'docs/SOLAR-OPTICS.md'
+      - '.github/workflows/optics.yml'
+      - 'requirements-sunset*.txt'
+
+concurrency:
+  group: hourly-optics
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  TZ: UTC
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-sunset*.txt
+      - name: Install headless weather dependencies
+        run: python -m pip install --only-binary=:all: --timeout 30 --retries 2 --disable-pip-version-check -r requirements-sunset.txt
+      - name: Generate hourly optics guidance from NOAA data
+        run: python -m optics
+      - name: Validate optics manifest and assets
+        run: python scripts/package_site.py --check --product optics
+      - name: Stage the validated optics artifact
+        run: |
+          mkdir -p "$RUNNER_TEMP/forecast/generated"
+          cp -a generated/optics "$RUNNER_TEMP/forecast/generated/"
+      - name: Upload for the independent publisher
+        uses: actions/upload-artifact@v7
+        with:
+          name: forecast-optics
+          path: ${{ runner.temp }}/forecast/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
