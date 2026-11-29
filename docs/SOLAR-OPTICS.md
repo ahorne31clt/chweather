@@ -220,3 +220,19 @@ Changed for v2: `optics/__main__.py`, `optics/render.py`, `optics/index.html`,
 `assets/optics.js`, `assets/optics.css`, `scripts/package_github.py`, this guide.
 The update ZIP includes all original optics integration files so it can replace
 version 1 without deleting unrelated repository files.
+
+## Local-day graphic export
+
+The public optics page can export a PNG table of all seven optics ingredient
+views for the selected location's remaining local day. The hourly export uses
+the nearest 0.25-degree CONUS land grid cell. Its first five valid hours use
+HRRR cloud/visibility refinement when available, with GFS upper-air and rain;
+later hours use GFS guidance. Each row names its model source. GFS fields from
+three-hourly output are interpolated to hourly valid times. The table's 0–100
+indices are unvalidated ingredient measures, not event probabilities. Contrail
+uses a 0–3 conditional aircraft-environment category instead. The PNG includes
+model-run and generation timestamps, and the page filters by the chosen IANA
+time zone so the table ends at that location's midnight.
+
+The generator is scheduled hourly at minute 17 UTC. Publication follows each
+successful generation, so the public page may update a few minutes later.
