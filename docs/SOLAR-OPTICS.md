@@ -112,7 +112,7 @@ One command, `python -m optics`, fetches, calculates and renders. Failure exits
 nonzero; no sample weather is substituted. Outputs are staged and the manifest
 is replaced last. Source cache files older than four days are pruned.
 
-Output: `generated/optics/latest.json`, `locations.json`, twelve summary PNG files, and five georeferenced hourly PNG and binary grid frames per phenomenon.
+Output: `generated/optics/latest.json`, `locations.json`, twelve summary PNG files, and five branded hourly contour PNGs per phenomenon and region.
 The manifest includes model run, forecast valid date, valid window, UTC generation
 time, image filenames/hashes, every input URL, scientific references, geometry
 and data intervals, algorithm version and limitations. The location JSON includes

@@ -10,7 +10,6 @@ from .science import score,PHENOMENA
 from .render import render
 from .context import hrrr_clouds,hrrr_profiles,satellite
 from .contrails import LEVELS,HRRR_LEVELS,diagnose,combined
-from .interactive import overlay,bounds as overlay_bounds
 
 ROOT=Path(__file__).resolve().parents[1]
 LOG=logging.getLogger('optics')
@@ -82,10 +81,8 @@ def run(now=None):
       forecast_valid_date=start.date().isoformat(),valid_start_utc=iso(times[0]),valid_end_utc=iso(times[-1]+timedelta(hours=1)),
       forecast_times_utc=[iso(t) for t in times],native_grid_degrees=.25,input_time_interval_hours=3,geometry_interval_hours=1,
       score_is_probability=False,algorithm_version='optics-ingredients-v4',hrrr_contrail_profiles=profile_meta,source_urls=urls+hrrr_meta.get('source_urls',[])+profile_meta.get('source_urls',[]),research_sources=SOURCES,
-      interactive=dict(valid_times_utc=[iso(t) for t in times],bounds=overlay_bounds(lat,lon),
-          grid_origin=[float(lat[0]),float(lon[0])],grid_step_degrees=float(lat[1]-lat[0]),
-          grid_shape=[len(lat),len(lon)],frames=[],
-          method='Five native hourly time samples over four hours. HRRR cloud/visibility, where available, are sampled to the 0.25-degree GFS scoring grid. GFS upper-air/rain inputs are linearly interpolated from three-hourly output. No 15-minute atmospheric guidance is claimed.'),
+      hourly_graphics=dict(valid_times_utc=[iso(t) for t in times],frames=[],
+          method='Five hourly contour graphics over four hours. HRRR cloud/visibility, where available, are sampled to the 0.25-degree GFS scoring grid. GFS upper-air/rain inputs are linearly interpolated from three-hourly output. No 15-minute atmospheric guidance is claimed.'),
       contrail_method=dict(pressure_levels_hpa=list(LEVELS),humidity='Ice-relative humidity derived from specific humidity, pressure and Murphy-Koop ice saturation pressure; no inference from ambiguous model RH.',
           formation='Schmidt-Appleman mixing-line test against liquid saturation; generic Jet-A assumptions.',engine_efficiency=.35,water_emission_index_kg_per_kg=1.25,heat_capacity_j_per_kg_k=1004,fuel_heat_j_per_kg=43e6,
           categories={'0':'No qualifying sampled formation environment','1':'Formation possible; ice-relative humidity below 90%','2':'Formation possible with 90% to below 100% ice-relative humidity','3':'Formation criterion met and ice-relative humidity at least 100%'},
@@ -113,12 +110,13 @@ def run(now=None):
         temp=Path(directory)
         for key,cube in cubes.items():
             for index,valid in enumerate(times):
-                name=f'{key}-hour-{index}.png'
-                overlay(temp/name,cube[index],land,key,lat)
-                score_name=f'{key}-hour-{index}.bin'
-                np.where(land & np.isfinite(cube[index]),np.rint(cube[index]),255).astype(np.uint8).tofile(temp/score_name)
-                meta['interactive']['frames'].append(dict(id=key,time_index=index,valid_utc=iso(valid),
-                    image_filename=name,image_sha256=hashlib.sha256((temp/name).read_bytes()).hexdigest(),score_filename=score_name))
+                values=np.where(land,cube[index],np.nan)
+                for region in ('national','nc'):
+                    name=f'{key}-{region}-hour-{index}.png'
+                    render(temp/name,ROOT,key,region,lat,lon,values,geo,meta,valid_time=iso(valid))
+                    meta['hourly_graphics']['frames'].append(dict(id=key,region=region,time_index=index,
+                        valid_utc=iso(valid),image_filename=name,
+                        image_sha256=hashlib.sha256((temp/name).read_bytes()).hexdigest()))
         for key,cube in cubes.items():
             values=np.max(cube,axis=0);values=np.where(land,values,np.nan)
             for region in ('national','nc'):
