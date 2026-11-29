@@ -1,8 +1,45 @@
 (()=>{'use strict';
  const $=id=>document.getElementById('optics-'+id),base=new URL('../generated/optics/',document.baseURI);
- let manifest,locations,kind='halo',region='national';
- const safe=name=>{if(!/^[a-z0-9-]+\.(png|json)$/.test(name))throw Error('Invalid optics filename');return new URL(name,base);};
+ let manifest,locations,kind='halo',region='national',map,layer,playing,timeIndex=0;
+ const scoreCache=new Map();
+ const safe=name=>{if(!/^[a-z0-9-]+\.(png|json|bin)$/.test(name))throw Error('Invalid optics filename');return new URL(name,base);};
  const format=t=>new Date(t).toLocaleString(undefined,{timeZone:$('zone').value==='UTC'?'UTC':undefined,month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+ function frame(){
+  const data=manifest?.interactive,record=data?.frames?.find(p=>p.id===kind&&p.time_index===timeIndex);
+  if(!map||!record)return;
+  const url=safe(record.image_filename);url.searchParams.set('v',record.image_sha256);
+  if(layer)map.removeLayer(layer);
+  layer=L.imageOverlay(url,data.bounds,{opacity:.86,interactive:false}).addTo(map);
+  $('frame-download').href=url;
+  $('time-label').textContent='Valid '+format(record.valid_utc)+' · hour '+timeIndex+' of 4';
+  $('map-note').textContent='Hourly forecast frame · '+(manifest.hrrr?.status==='available'?'HRRR cloud/visibility sampled onto 0.25° grid; GFS upper-air/rain interpolated from 3-hour output.':'GFS fields interpolated from 3-hour output; HRRR cloud refinement unavailable.')+' This index is not an event probability.';
+ }
+ function interactive(){
+  const data=manifest?.interactive;
+  if(!data?.frames?.length||typeof L==='undefined'){
+   $('map-note').textContent='Interactive forecast frames are unavailable in this publication. The summary graphic remains below.';
+   document.querySelector('.optics-static').open=true;return;
+  }
+  map=L.map('optics-leaflet',{zoomControl:true,scrollWheelZoom:false});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  map.fitBounds(region==='nc'?[[33.5,-84.6],[37.3,-75]]:[[24,-125],[50,-66]]);
+  map.on('click',async event=>{
+   const selected=data.frames.find(p=>p.id===kind&&p.time_index===timeIndex);
+   const [latitude,longitude]=data.grid_origin,step=data.grid_step_degrees,[rows,columns]=data.grid_shape;
+   const row=Math.round((event.latlng.lat-latitude)/step),column=Math.round((event.latlng.lng-longitude)/step);
+   if(!selected||row<0||column<0||row>=rows||column>=columns){$('map-sample').textContent='Select a location inside the forecast grid.';return;}
+   try{
+    if(!scoreCache.has(selected.score_filename)){
+     const response=await fetch(safe(selected.score_filename));if(!response.ok)throw Error('Grid values unavailable');
+     const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length!==rows*columns)throw Error('Grid dimensions do not match');
+     scoreCache.set(selected.score_filename,bytes);
+    }
+    const value=scoreCache.get(selected.score_filename)[row*columns+column];
+    $('map-sample').textContent=event.latlng.lat.toFixed(2)+'°N, '+Math.abs(event.latlng.lng).toFixed(2)+'°W · '+format(selected.valid_utc)+' · '+(value===255?'No land-grid value':kind==='contrail'?'Environment category '+value+' of 3':'Ingredient index '+value+' / 100 (not a probability)');
+   }catch(error){$('map-sample').textContent=error.message;}
+  });
+  $('time').disabled=false;$('play').disabled=false;frame();
+ }
  function city(){
   $('hours').replaceChildren();const place=locations?.locations[Number($('city').value)];if(!place)return;
   const expanded=Boolean(manifest.contrail_method?.categories?.['3']);
@@ -30,6 +67,7 @@
   $('models').textContent=kind==='contrail'?'GFS pressure levels: '+(manifest.contrail_method?.pressure_levels_hpa||[200,250,300,350]).join(', ')+' hPa. '+(manifest.hrrr_contrail_profiles?.status==='available'?'HRRR profiles: 200–400 hPa every 25 hPa. The stronger modeled category is displayed.':'GFS upper-air guidance only for this window.'):manifest.hrrr?.status==='available'?'Hourly HRRR cloud refinement · HRRR run '+format(manifest.hrrr.model_run)+' · GFS upper-air/rain · sampled on a 0.25° grid. Satellite observations are shown separately.':'GFS guidance · HRRR refinement unavailable for this window. No HRRR input has been invented.';
   for(const b of document.querySelectorAll('[data-phenomenon]'))b.setAttribute('aria-pressed',String(b.dataset.phenomenon===kind));
   for(const b of document.querySelectorAll('[data-optics-region]'))b.setAttribute('aria-pressed',String(b.dataset.opticsRegion===region));
+  if(map){map.fitBounds(region==='nc'?[[33.5,-84.6],[37.3,-75]]:[[24,-125],[50,-66]]);frame();}
   history.replaceState(null,'','?'+new URLSearchParams({phenomenon:kind,region}));city();
  }
  (async()=>{try{
@@ -37,13 +75,15 @@
   const query=new URLSearchParams(location.search);if([...$('phenomenon').options].some(o=>o.value===query.get('phenomenon')))kind=query.get('phenomenon');region=query.get('region')==='nc'?'nc':'national';$('phenomenon').value=kind;$('region').value=region;
   const stale=Date.now()>Date.parse(manifest.valid_end_utc)||Date.now()-Date.parse(manifest.generated_at_utc)>24*3600000;
   $('status').textContent=stale?'Earlier guidance · its valid window may have ended. Check the timestamps.':'Real model inputs · experimental ingredient guidance, not event probabilities.';
-  draw();const values=await fetch(safe(manifest.locations_filename),{cache:'no-cache'});if(!values.ok)throw Error('City viewing times are unavailable');locations=await values.json();$('city').replaceChildren();locations.locations.forEach((p,i)=>$('city').add(new Option(p.name,String(i))));const clt=locations.locations.findIndex(p=>p.name.toLowerCase().includes('charlotte'));$('city').value=String(Math.max(0,clt));$('city').disabled=false;city();
+  draw();interactive();const values=await fetch(safe(manifest.locations_filename),{cache:'no-cache'});if(!values.ok)throw Error('City viewing times are unavailable');locations=await values.json();$('city').replaceChildren();locations.locations.forEach((p,i)=>$('city').add(new Option(p.name,String(i))));const clt=locations.locations.findIndex(p=>p.name.toLowerCase().includes('charlotte'));$('city').value=String(Math.max(0,clt));$('city').disabled=false;city();
   const observations=manifest.satellite?.observations||[];$('satellite-select').replaceChildren();
   observations.forEach((p,i)=>$('satellite-select').add(new Option(p.platform+' / '+(p.band==='04'?'Cirrus · daytime':'Infrared · day/night'),String(i))));
   function showSatellite(){const p=observations[Number($('satellite-select').value)];if(!p){$('satellite-status').textContent='No fresh satellite observation was available during generation. Forecast guidance remains separate.';return;}$('satellite-image').src=safe(p.image_filename);$('satellite-image').hidden=false;$('satellite-note').textContent=p.description;$('satellite-status').textContent='Observed '+format(p.observed_at_utc)+(Date.now()-Date.parse(p.observed_at_utc)>2*3600000?' · Earlier snapshot; open the satellite viewer for newer imagery.':' · NOAA GOES observation.');}
   $('satellite-select').onchange=showSatellite;showSatellite();
  }catch(error){$('status').textContent=error.message;}})();
  $('phenomenon').onchange=()=>{kind=$('phenomenon').value;draw();};$('region').onchange=()=>{region=$('region').value;draw();};$('city').onchange=city;$('zone').onchange=draw;
+ $('time').oninput=()=>{timeIndex=Number($('time').value);frame();};
+ $('play').onclick=()=>{if(playing){clearInterval(playing);playing=null;$('play').textContent='Play';return;}playing=setInterval(()=>{timeIndex=(timeIndex+1)%5;$('time').value=String(timeIndex);frame();},900);$('play').textContent='Pause';};
  for(const b of document.querySelectorAll('[data-phenomenon]'))b.onclick=()=>{kind=b.dataset.phenomenon;$('phenomenon').value=kind;draw();};
  for(const b of document.querySelectorAll('[data-optics-region]'))b.onclick=()=>{region=b.dataset.opticsRegion;$('region').value=region;draw();};
  $('image').onerror=()=>{$('status').textContent='The optics graphic could not be loaded. Check the latest generation workflow.';};

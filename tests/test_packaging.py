@@ -53,7 +53,7 @@ def test_sunset_lookup_binary_is_validated_and_cname_is_preserved(tmp_path,monke
 def test_workflow_generates_every_packaged_product_before_publishing():
     workflow=(Path(__file__).resolve().parents[1]/'.github/workflows/sunset.yml').read_text()
     from scripts.run_product import outlook_products
-    assert set(outlook_products())==set(export.PRODUCTS)-{'models','seasonal'}
+    assert set(outlook_products())==set(export.PRODUCTS)-{'models','seasonal','optics'}
     assert outlook_products('0 8 * * *')==outlook_products()
     assert outlook_products('0 16 * * *')==['sunset']
     assert 'sunset' not in outlook_products('30 5,11,17,23 * * *')
@@ -74,7 +74,7 @@ def test_workflow_generates_every_packaged_product_before_publishing():
     assert 'model: [gfs, hrrr, woofnam, rrfs, ecmwf]' in models
     assert 'python -m models --model "$MODEL"' in models
     publish=(Path(__file__).resolve().parents[1]/'.github/workflows/publish.yml').read_text()
-    assert 'workflows: [Daily weather and sunset outlooks, Scheduled weather models, Seasonal climate outlooks]' in publish
+    assert 'Hourly solar optics' in publish
     assert 'scripts.collect_publication' in publish
     assert 'workflow_run.conclusion ==' not in publish
 

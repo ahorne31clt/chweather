@@ -2,7 +2,7 @@ name: Publish latest weather website
 
 on:
   workflow_run:
-    workflows: [Daily weather and sunset outlooks, Scheduled weather models, Seasonal climate outlooks]
+    workflows: [Daily weather and sunset outlooks, Scheduled weather models, Seasonal climate outlooks, Hourly solar optics]
     types: [completed]
     branches: [main]
   workflow_dispatch:

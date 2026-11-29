@@ -3,7 +3,7 @@
 Open `/optics/`. Six phenomena have CONUS and North Carolina contour maps:
 22-degree halos, sundogs, circumzenithal arcs, circumhorizontal arcs, upper
 tangent arcs, and rainbows. The map is the maximum sampled ingredient score
-over the next 24 hourly samples, not a simultaneous display forecast. A city
+over five hourly samples spanning four hours, not a simultaneous display forecast. A city
 table gives the individual hours, solar elevations, best modeled window,
 model inputs, and a downloadable observation worksheet.
 
@@ -42,7 +42,7 @@ values, grid scan and spacing are validated. Pressure levels are not fixed heigh
 
 The latest candidate run is at least five hours old to allow publication; two
 older six-hour cycles may be attempted. Failed/incomplete cycles are never mixed.
-Nine or ten small subsets normally cover the next 24 hourly samples. Inputs are
+A few small subsets cover five hourly samples spanning four hours. Inputs are
 linearly interpolated between their three-hour samples. Geometry uses NOAA
 fractional-year equations through the existing solar-altitude utility; it is
 adequate for this coarse heuristic, not precision ray-traced optics. All times
@@ -112,7 +112,7 @@ One command, `python -m optics`, fetches, calculates and renders. Failure exits
 nonzero; no sample weather is substituted. Outputs are staged and the manifest
 is replaced last. Source cache files older than four days are pruned.
 
-Output: `generated/optics/latest.json`, `locations.json`, and twelve PNG files.
+Output: `generated/optics/latest.json`, `locations.json`, twelve summary PNG files, and five georeferenced hourly PNG and binary grid frames per phenomenon.
 The manifest includes model run, forecast valid date, valid window, UTC generation
 time, image filenames/hashes, every input URL, scientific references, geometry
 and data intervals, algorithm version and limitations. The location JSON includes
@@ -128,9 +128,12 @@ the hidden `.github/workflows/sunset.yml` file in its proper directory.
 Run **Daily weather and sunset outlooks** once. Its new independent `optics`
 matrix job runs `python -m scripts.run_product optics`, validates references and
 uploads `forecast-optics`. The existing publisher discovers it automatically.
-Other successful families still publish if optics fails. The existing 8 a.m.
-New York and additional scheduled outlook refreshes include optics; no extra
-workflow or secrets are required. Until the first successful artifact, the page
+Other successful families still publish if optics fails. The separate `Hourly solar optics` workflow runs at minute 17 of each hour,
+validates `forecast-optics`, and triggers the existing publisher. No secret is
+required. NOAA HRRR cloud guidance is hourly; GFS profile and rain fields are
+three-hourly and interpolated. The five map frames do not claim 15-minute
+forecast skill. GitHub schedule execution can be delayed; source and generation
+times remain visible. Until the first successful artifact, the page
 states that guidance is unavailable. The publisher can retain an earlier
 successful artifact, and the page labels stale valid times.
 
@@ -167,7 +170,7 @@ upload. Local preview copies are also updated under `_site/`.
 The current default first computes the GFS-only ingredients, then replaces low,
 middle and high cloud fractions and visibility with **hourly HRRR** values where
 all four inputs are available. Extended 00/06/12/18 UTC runs must reach the entire
-24-hour window within their 48-hour forecast horizon. Both model runs and their
+four-hour frame sequence within their 48-hour forecast horizon. Both model runs and their
 individual source URLs are recorded. The existing strict HRRR decoder validates
 3 km grid geometry, units, model initialization, lead and missing data. Each
 native HRRR field is sampled onto the 0.25-degree optics grid. This is NOT a full
@@ -197,14 +200,14 @@ satellite viewer provides fresher context between scheduled outlook refreshes.
 Band 4 is useful for thin cirrus during DAYLIGHT; a dark night image does not
 mean clear sky. Infrared is not a crystal-habit measurement. Satellite snapshots
 are **not assimilated into the score**, and a single observed cloud image is not
-extrapolated over a 24-hour forecast. Implementing a quantitative nowcast would
+extrapolated over the four-hour forecast. Implementing a quantitative nowcast would
 require cloud motion, phase/optical-depth retrievals, quality flags and independent
 verification. See NOAA's [Band 4 quick guide](https://www.star.nesdis.noaa.gov/GOES/documents/ABIQuickGuide_Band04.pdf).
 
-No new dependencies, secrets, command or workflow are required. HRRR downloads
+The hourly optics workflow uses the existing dependencies and needs no secrets. HRRR downloads
 are bounded, decoded one lead at a time, and only small sampled fields are kept;
-24 forecast hours normally add at most 480 MB of bounded downloads (usually much
-less). Local caches older than four days are pruned. Satellite failure is
+Five forecast samples substantially reduce downloads compared with the old
+24-hour output. Local caches older than four days are pruned. Satellite failure is
 reported separately and does not fabricate observations or invalidate an
 otherwise complete model forecast.
 

@@ -6,7 +6,7 @@ from scripts.package_site import PRODUCTS
 def outlook_products(schedule=''):
     if schedule == '0 16 * * *':
         return ['sunset']
-    return [product for product in PRODUCTS if product not in ('models', 'seasonal')
+    return [product for product in PRODUCTS if product not in ('models', 'seasonal', 'optics')
             and (product != 'sunset' or schedule in ('', '0 8 * * *'))]
 
 
