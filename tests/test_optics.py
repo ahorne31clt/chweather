@@ -66,3 +66,15 @@ def test_cycles_are_recent_and_six_hourly():
     choices=cycles(now)
     assert choices[0].hour==6
     assert all(5<=(now-t).total_seconds()/3600<24 for t in choices)
+
+
+def test_daily_grid_layout_and_missing_values(tmp_path):
+    import numpy as np
+    from optics.daily import write_grid
+    path = tmp_path / 'daily.bin'
+    cubes = {'halo': np.array([[[12., 34.], [56., 78.]]]),
+             'contrail': np.array([[[0., 1.], [2., 3.]]])}
+    digest, shape = write_grid(path, cubes, np.array([[True, False], [True, True]]), ['halo', 'contrail'])
+    assert shape == [2, 1, 2, 2]
+    assert list(path.read_bytes()) == [12, 255, 56, 78, 0, 255, 2, 3]
+    assert len(digest) == 64

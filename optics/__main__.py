@@ -10,6 +10,7 @@ from .science import score,PHENOMENA
 from .render import render
 from .context import hrrr_clouds,hrrr_profiles,satellite
 from .contrails import LEVELS,HRRR_LEVELS,diagnose,combined
+from .daily import write_grid
 
 ROOT=Path(__file__).resolve().parents[1]
 LOG=logging.getLogger('optics')
@@ -23,7 +24,8 @@ def iso(t):return t.isoformat(timespec='seconds').replace('+00:00','Z')
 
 def run(now=None):
     now=now or datetime.now(timezone.utc);start=now.replace(minute=0,second=0,microsecond=0)+timedelta(hours=1)
-    times=[start+timedelta(hours=h) for h in range(5)]
+    daily_times=[start+timedelta(hours=h) for h in range(24)]
+    times=daily_times[:5]
     cache=ROOT/'.cache/optics';cache.mkdir(parents=True,exist_ok=True)
     for old in cache.glob('*.grib2'):
         if time.time()-old.stat().st_mtime>4*86400:old.unlink()
@@ -31,7 +33,7 @@ def run(now=None):
     with session() as http:
         for run_time in cycles(now):
             try:
-                a=int((times[0]-run_time).total_seconds()/3600);b=int((times[-1]-run_time).total_seconds()/3600)
+                a=int((daily_times[0]-run_time).total_seconds()/3600);b=int((daily_times[-1]-run_time).total_seconds()/3600)
                 hours=list(range(a//3*3,(b+2)//3*3+1,3));frames={};urls=[];axes=None
                 for hour in hours:
                     LOG.info('Fetching GFS optics %s f%03d',iso(run_time),hour)
@@ -74,6 +76,13 @@ def run(now=None):
         scores,altitude=score(fields,valid,lat,lon,contrail);altitudes.append(altitude)
         for k,value in scores.items():cubes[k].append(value)
     cubes={k:np.stack(v) for k,v in cubes.items()};altitudes=np.stack(altitudes)
+    daily_cubes={k:[v[i] for i in range(len(times))] for k,v in cubes.items()}
+    for valid in daily_times[len(times):]:
+        hour=int((valid-run_time).total_seconds()/3600);lower=hour//3*3;upper=min(lower+3,hours[-1]);fraction=(hour-lower)/3
+        fields={k:(1-fraction)*frames[lower][k]+fraction*frames[upper][k] for k in frames[lower]}
+        scores,_=score(fields,valid,lat,lon)
+        for key,value in scores.items():daily_cubes[key].append(value)
+    daily_cubes={k:np.stack(v) for k,v in daily_cubes.items()}
     conus=land&(xx>=-125)&(xx<=-66)&(yy>=24)&(yy<=50)
     if any(np.isfinite(v[:,conus]).mean()<.99 for v in cubes.values()):raise ValueError('Incomplete optics viewing-ray coverage')
     if coverage:hrrr_meta['land_coverage_fraction']=min(coverage)
@@ -108,6 +117,14 @@ def run(now=None):
     output=ROOT/'generated/optics';output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output) as directory:
         temp=Path(directory)
+        daily_name='daily-ingredients.bin'
+        daily_hash,daily_shape=write_grid(temp/daily_name,daily_cubes,conus,list(PHENOMENA))
+        meta['daily_ingredients']=dict(grid_filename=daily_name,grid_sha256=daily_hash,
+            shape=daily_shape,field_order=list(PHENOMENA),times_utc=[iso(t) for t in daily_times],
+            lat_origin=float(lat[0]),lon_origin=float(lon[0]),grid_step_degrees=.25,
+            source_by_time=[('HRRR clouds + GFS profiles/rain' if refinements is not None else 'GFS')]*len(times)+['GFS']*(len(daily_times)-len(times)),
+            layout='C-order [field,time,latitude,longitude]; unsigned byte; 255=unavailable',
+            description='Hourly experimental ingredient indices on nearest 0.25-degree CONUS land cell. Indices are not event probabilities; contrail is a conditional environment category 0–3.')
         for key,cube in cubes.items():
             for index,valid in enumerate(times):
                 values=np.where(land,cube[index],np.nan)
