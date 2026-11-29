@@ -40,7 +40,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-sunset*.txt
       - name: Install headless weather dependencies
-        run: python -m pip install --only-binary=:all: --timeout 30 --retries 2 --disable-pip-version-check -r requirements-sunset.txt
+        run: 'python -m pip install --only-binary=:all: --timeout 30 --retries 2 --disable-pip-version-check -r requirements-sunset.txt'
       - name: Generate hourly optics guidance from NOAA data
         run: python -m optics
       - name: Validate optics manifest and assets
