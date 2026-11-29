@@ -24,7 +24,7 @@ def iso(t):return t.isoformat(timespec='seconds').replace('+00:00','Z')
 
 def run(now=None):
     now=now or datetime.now(timezone.utc);start=now.replace(minute=0,second=0,microsecond=0)+timedelta(hours=1)
-    daily_times=[start+timedelta(hours=h) for h in range(24)]
+    daily_times=[start+timedelta(hours=h) for h in range(48)]
     times=daily_times[:5]
     cache=ROOT/'.cache/optics';cache.mkdir(parents=True,exist_ok=True)
     for old in cache.glob('*.grib2'):
