@@ -1,0 +1,70 @@
+name: Daily sunset outlook
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+      timezone: America/New_York
+    - cron: '0 12 * * *'
+      timezone: America/New_York
+    - cron: '0 16 * * *'
+      timezone: America/New_York
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'sunset/**'
+      - 'requirements-sunset*.txt'
+      - 'tests/test_sunset.py'
+      - '.github/workflows/sunset-outlook.yml'
+
+concurrency:
+  group: sunset-generation
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  TZ: UTC
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      SUNSET_EDITION: ${{ github.event.schedule == '0 16 * * *' && 'final' || github.event.schedule == '0 8 * * *' && 'morning' || 'update' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-sunset*.txt
+      - name: Install prebuilt numerical and test dependencies
+        timeout-minutes: 15
+        run: |
+          python -m pip install --only-binary=:all: --timeout 30 --retries 2 --disable-pip-version-check -r requirements-sunset-dev.txt
+      - name: Verify ecCodes can decode GRIB
+        run: |
+          python -c "import eccodes; message = eccodes.codes_grib_new_from_samples('GRIB2'); print(eccodes.codes_get(message, 'edition')); eccodes.codes_release(message)"
+      - name: Test sunset generator and lookup packaging
+        run: python -m pytest -q tests/test_sunset.py tests/test_packaging.py::test_sunset_lookup_binary_is_validated_and_cname_is_preserved
+      - name: Generate sunset outlook
+        timeout-minutes: 95
+        run: |
+          rm -f generated/sunset/latest.json
+          python -m scripts.run_product sunset
+          python scripts/package_site.py --check --product sunset
+          mkdir -p "$RUNNER_TEMP/forecast/generated"
+          cp -a generated/sunset "$RUNNER_TEMP/forecast/generated/"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: forecast-sunset
+          path: ${{ runner.temp }}/forecast/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
