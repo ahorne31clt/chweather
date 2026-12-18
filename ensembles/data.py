@@ -17,7 +17,10 @@ GEFS_MEMBERS=['c00']+[f'p{i:02d}' for i in range(1,31)]
 def http():
     if not hasattr(LOCAL,'http'):
         LOCAL.http=requests.Session();LOCAL.http.headers['User-Agent']='CHWeatherEnsembles/1.0 (chweather.org)'
-        LOCAL.http.mount('https://',HTTPAdapter(max_retries=Retry(total=2,backoff_factor=.5,status_forcelist=[429,500,502,503,504])))
+        # Spread retries across workers when NOAA temporarily throttles a cycle.
+        retry = Retry(total=5, connect=2, read=2, backoff_factor=1,
+                      backoff_jitter=1, status_forcelist=[429,500,502,503,504])
+        LOCAL.http.mount('https://',HTTPAdapter(max_retries=retry))
     return LOCAL.http
 
 
