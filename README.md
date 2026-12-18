@@ -4,7 +4,7 @@ Static HTML, CSS, and JavaScript. No build system, account, or paid service requ
 
 The [CH Weather Outlook Collection](outlooks/collection.html) adds national/NC daily weather with official WPC fronts, outdoor conditions, stargazing, frost/freeze, snow, ice, comfort, and temperature confidence. Run `python -m specialty --product all`, or use the independent scheduled jobs. Main-site dropdowns retain existing page URLs. See [methods, source attribution, changed files, and upload steps](docs/OUTLOOK-COLLECTION.md).
 
-**Independent automatic updates:** upload all three workflows: `sunset.yml` for outlooks, `models.yml` for separate parallel GFS/HRRR jobs four times daily, and `publish.yml` to combine each newest validated product artifact. Slow model rendering no longer blocks sunset or outlook updates. Follow [the exact upload and activation steps](docs/FIX-AUTOMATIC-UPDATES.md).
+**Automatic updates** — Keep all workflows in `.github/workflows`. Run **Daily sunset outlook** independently at 8 a.m., noon and 4 p.m. Eastern or use Run workflow for an update. **Daily weather outlooks** runs the other short-range products. Models, seasonal guidance and optics have separate schedules. **Publish latest weather website** collects the latest validated artifacts after each run.
 
 **Partial failures now publish safely:** successful product artifacts upload even when another job fails, and the publisher retains previous successful data with its original timestamps. The NDFD nominal-cycle timing check is repaired. See [the current update instructions](docs/PARTIAL-UPDATES.md).
 

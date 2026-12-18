@@ -53,11 +53,13 @@ def test_sunset_lookup_binary_is_validated_and_cname_is_preserved(tmp_path,monke
 def test_workflow_generates_every_packaged_product_before_publishing():
     workflow=(Path(__file__).resolve().parents[1]/'.github/workflows/sunset.yml').read_text()
     from scripts.run_product import outlook_products
-    assert set(outlook_products())==set(export.PRODUCTS)-{'models','seasonal','optics'}
-    assert outlook_products('0 8 * * *')==outlook_products()
-    assert outlook_products('0 16 * * *')==['sunset']
-    assert 'sunset' not in outlook_products('30 5,11,17,23 * * *')
-    assert "cron: '0 16 * * *'\n      timezone: America/New_York" in workflow
+    assert set(outlook_products())==set(export.PRODUCTS)-{'models','seasonal','optics','sunset'}
+    sunset=(Path(__file__).resolve().parents[1]/'.github/workflows/sunset-outlook.yml').read_text()
+    for hour in (8,12,16):
+        assert f"cron: '0 {hour} * * *'\n      timezone: America/New_York" in sunset
+    assert '0 16 * * *' not in workflow
+    assert 'name: forecast-sunset' in sunset
+    assert '--check --product sunset' in sunset
     assert 'fromJSON(needs.verify.outputs.products)' in workflow
     assert 'needs: verify' in workflow
     assert 'fail-fast: false' in workflow
@@ -68,13 +70,14 @@ def test_workflow_generates_every_packaged_product_before_publishing():
     assert '--only-binary=:all:' in workflow
     models=(Path(__file__).resolve().parents[1]/'.github/workflows/models.yml').read_text()
     seasonal=(Path(__file__).resolve().parents[1]/'.github/workflows/seasonal.yml').read_text()
-    for generator in (workflow, models, seasonal):
+    for generator in (workflow, sunset, models, seasonal):
         assert 'apt-get' not in generator
         assert generator.count('Verify ecCodes can decode GRIB') == generator.count('python -m pip install')
     assert 'model: [gfs, hrrr, woofnam, rrfs, ecmwf]' in models
     assert 'python -m models --model "$MODEL"' in models
     publish=(Path(__file__).resolve().parents[1]/'.github/workflows/publish.yml').read_text()
     assert 'Hourly solar optics' in publish
+    assert 'Daily weather outlooks, Daily sunset outlook' in publish
     assert 'scripts.collect_publication' in publish
     assert 'workflow_run.conclusion ==' not in publish
 

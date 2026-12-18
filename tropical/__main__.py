@@ -27,10 +27,27 @@ class BulletinText(HTMLParser):
         if not self.blocked:self.parts.append(text)
 
 
-def parse_outlook(xml):
+SEASONS = {
+    'at': ('NHC Atlantic', 'Atlantic', 'June 1st', (6, 1)),
+    'ep': ('NHC Eastern North Pacific', 'Eastern North Pacific', 'May 15th', (5, 15)),
+    'cp': ('CPHC Central North Pacific', 'Central North Pacific', 'June 1st', (6, 1)),
+}
+
+
+def parse_outlook(xml, rss=None, now=None):
     if len(xml)>2_000_000:raise ValueError('Oversized NHC feed')
     root=ET.fromstring(xml);items=root.findall('./channel/item')
     outlook=next((item for item in items if 'Tropical Weather Outlook' in (item.findtext('title') or '')),None)
+    # A special outlook takes precedence even outside the regular season.
+    if outlook is None and rss in SEASONS and len(items)==1:
+        channel, region, start, first_day = SEASONS[rss]
+        notice = f'The {region} hurricane season runs from {start} through November 30th.'
+        today = now or datetime.now(timezone.utc)
+        in_season = first_day <= (today.month, today.day) <= (11, 30)
+        if (not in_season and root.findtext('./channel/title') == channel
+                and items[0].findtext('title') == notice):
+            return dict(status='off_season', text=notice,
+                        source_url=f'https://www.nhc.noaa.gov/index-{rss}.xml')
     if outlook is None:raise ValueError('NHC feed contains no tropical outlook bulletin')
     parser=BulletinText();parser.feed(outlook.findtext('description') or '')
     text=''.join(parser.parts).strip()
@@ -46,8 +63,8 @@ def run():
     with session() as http,tempfile.TemporaryDirectory(dir=output) as temp:
         temp=Path(temp);basins=[]
         now=datetime.now(timezone.utc)
-        geo=geography(http,ROOT/'.cache/sunset')
-        atl_pac=fetch_vectors(http);central=fetch_vectors(http,central=True)
+        geo=None
+        vectors={}
         response=http.get('https://www.nhc.noaa.gov/CurrentStorms.json',timeout=(15,45));response.raise_for_status()
         systems=response.json().get('activeStorms')
         if not isinstance(systems,list):raise ValueError('Invalid NHC current-system list')
@@ -59,12 +76,17 @@ def run():
             cleaned.append(dict(id=ident,name=storm.get('name') or ident,classification=storm.get('classification'),last_update_utc=storm.get('lastUpdate'),advisory_url=url))
         for key,name,basin,rss,prefix in BASINS:
             feed=f'https://www.nhc.noaa.gov/index-{rss}.xml'
-            response=http.get(feed,timeout=(15,45));response.raise_for_status();bulletin=parse_outlook(response.content)
+            response=http.get(feed,timeout=(15,45));response.raise_for_status();bulletin=parse_outlook(response.content, rss, now)
             images=[]
-            for days in (2,7):
+            periods=() if bulletin.get('status')=='off_season' else (2,7)
+            central=key=='cpac'
+            if periods:
+                if geo is None:geo=geography(http,ROOT/'.cache/sunset')
+                if central not in vectors:vectors[central]=fetch_vectors(http,central=central)
+            for days in periods:
                 url=f'https://www.nhc.noaa.gov/xgtwo/two_{key}_{days}d0.png'
                 filename=f'{key}-{days}day.png';path=temp/filename
-                rows,vector_meta=central if key=='cpac' else atl_pac
+                rows,vector_meta=vectors[central]
                 graphic_meta=draw_outlook(path,ROOT,key,name,days,bulletin,rows,vector_meta,geo,now)
                 with Image.open(path) as image:width,height=image.size
                 images.append(dict(graphic_meta,days=days,image_filename=filename,image_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),width=width,height=height,source_url=url))
@@ -78,7 +100,7 @@ def run():
         target=temp/'latest.json';target.write_text(json.dumps(result,indent=2,allow_nan=False)+'\n',encoding='utf-8')
         for path in temp.glob('*.png'):os.replace(path,output/path.name)
         os.replace(target,output/'latest.json')
-    print('Published official tropical outlooks for three basins',flush=True)
+    print('Published tropical feed status for three basins',flush=True)
     return result
 
 

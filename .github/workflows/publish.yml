@@ -2,7 +2,7 @@ name: Publish latest weather website
 
 on:
   workflow_run:
-    workflows: [Daily weather and sunset outlooks, Scheduled weather models, Seasonal climate outlooks, Hourly solar optics]
+    workflows: [Daily weather outlooks, Daily sunset outlook, Scheduled weather models, Seasonal climate outlooks, Hourly solar optics]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -63,6 +63,20 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+      - name: Wait for Pages artifact metadata before deploying
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages"
+          for delay in 1 2 4 8 15 30; do
+            sleep "$delay"
+            if gh api "$endpoint" --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id' | grep -Eq '^[0-9]+$'; then
+              exit 0
+            fi
+          done
+          echo "::error::Pages upload is still missing from this run's artifact list."
+          exit 1
       - name: Publish latest successful weather products together
         id: deployment
         uses: actions/deploy-pages@v4

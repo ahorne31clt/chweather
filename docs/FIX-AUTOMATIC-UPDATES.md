@@ -7,9 +7,9 @@ Model rendering is now separate from the outlook workflow. Slow or failed model 
 ## Upload the matching code and all three workflows
 
 1. Extract `output/ch-weather-model-split-update.zip` and upload its contents to the repository root, replacing matching files while preserving folders. This contains only the files changed by this update. The complete `output/ch-weather-github-ready.zip` is also available; its smaller batch ZIPs contain fewer than 100 files each.
-2. Replace `.github/workflows/sunset.yml` and add `.github/workflows/models.yml` and `.github/workflows/publish.yml`. Windows can hide `.github`; visible copies are supplied as `output/sunset.yml`, `output/models.yml`, and `output/publish.yml`. Paste their complete contents into the exact GitHub paths above. They belong inside `.github/workflows`, not at repository root.
+2. Copy all workflow YAML files from `.github/workflows` to the same directory in the repository, including `sunset-outlook.yml`.
 3. Keep **Settings → Pages → Source → GitHub Actions**. Preserve the existing custom domain and `CNAME`.
-4. Once all files are committed to `main`, start fresh runs of **Daily weather and sunset outlooks** and **Scheduled weather models** in Actions. Each successful completion automatically starts **Publish latest weather website**. Do not rerun an older failed run: it still uses the older code and workflow.
+4. Once all files are committed to `main`, start fresh runs of **Daily weather outlooks**, **Daily sunset outlook** and **Scheduled weather models** in Actions. Each successful completion automatically starts **Publish latest weather website**. Do not rerun an older failed run: it still uses the older code and workflow.
 
 Direct workflow editor locations:
 
@@ -20,7 +20,8 @@ Direct workflow editor locations:
 
 | Workflow | Schedule | Work |
 | --- | --- | --- |
-| Daily weather and sunset outlooks (`sunset.yml`) | 8 a.m. America/New_York, plus 05:30 / 11:30 / 17:30 / 23:30 UTC | Seven independent product jobs. **No deterministic model generation.** Uploads each successful `forecast-PRODUCT` artifact. |
+| Daily sunset outlook (`sunset-outlook.yml`) | 8 a.m., noon and 4 p.m. America/New_York | Morning, update and final editions publish through `forecast-sunset`. |
+| Daily weather outlooks (`sunset.yml`) | 8 a.m. America/New_York, plus 05:30 / 11:30 / 17:30 / 23:30 UTC | Independent non-sunset product jobs. **No deterministic model generation.** Uploads each successful `forecast-PRODUCT` artifact. |
 | Scheduled weather models (`models.yml`) | 05:30 / 11:30 / 17:30 / 23:30 UTC: four times daily | GFS, HRRR, and NAM run in **three separate parallel jobs**, uploading `model-gfs`, `model-hrrr`, and `model-nam` independently. GFS and HRRR include matching airport meteograms. |
 | Publish latest weather website (`publish.yml`) | Automatically when either workflow completes, including failed jobs, plus manual/static-site updates | Collects each latest validated product/model artifact, falls back to previous successful artifacts for failed products, validates the site, and publishes Pages. It does not rerender models. |
 
@@ -50,7 +51,7 @@ No user-configured secrets or API keys are needed. Publication requires `GH_TOKE
 
 ## Files changed
 
-- `.github/workflows/sunset.yml`: outlook-only generation and artifact bundle; no model dependency or Pages deployment.
+- `.github/workflows/sunset.yml` generates the weather matrix. Run `sunset-outlook.yml` separately to refresh only sunset.
 - `.github/workflows/models.yml`: new four-times-daily parallel GFS/HRRR/NAM workflow and model bundle.
 - `.github/workflows/publish.yml`: new independent publisher triggered by either successful generation workflow.
 - `models/__main__.py`: `--model` selection, model-specific cleanup, NAM skips unsupported airport generation.
