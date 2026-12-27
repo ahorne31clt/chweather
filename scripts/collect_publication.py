@@ -10,15 +10,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode,urlparse
 from urllib.request import Request,urlopen,build_opener,HTTPRedirectHandler
 from zipfile import ZipFile
-from models.catalog import MODELS
 from scripts.package_site import product_files,PRODUCTS
-from scripts.merge_models import check_part,merge
-
 ROOT=Path(__file__).resolve().parent.parent
-FAMILIES={'outlooks':('sunset.yml','outlooks-bundle',set(PRODUCTS)-{'models'}),
-          'models':('models.yml','models-bundle',{'models'})}
-
-
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):return None
 
@@ -76,17 +69,6 @@ def download_artifact(repository,artifact,token,target):
     if expected and expected!='sha256:'+digest.hexdigest():raise ValueError('Publication artifact digest mismatch')
 
 
-def unavailable_models(root):
-    folder=Path(root)/'generated/models';(folder/'airports').mkdir(parents=True,exist_ok=True)
-    now=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
-    manifest={'schema_version':2,'generated_at_utc':now,'models':[],'status':'unavailable',
-              'message':'No completed model bundle is available yet. Outlook updates are published independently.'}
-    (folder/'latest.json').write_text(json.dumps(manifest)+'\n',encoding='utf-8')
-    (folder/'airports/catalog.json').write_text('[]\n',encoding='utf-8')
-    (folder/'airports/latest.json').write_text(json.dumps({'schema_version':1,'generated_at_utc':now,'models':[],
-        'catalog_filename':'catalog.json','catalog_count':0,'status':'unavailable'})+'\n',encoding='utf-8')
-
-
 def unavailable_product(root,product):
     folder=Path(root)/'generated'/product;folder.mkdir(parents=True,exist_ok=True)
     now=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
@@ -133,42 +115,19 @@ def restore_product(repository,product,token,temporary):
     return False
 
 
-def restore_model(repository,model,token,temporary):
-    for index,artifact in enumerate(artifact_candidates(repository,'model-'+model,token)[:3]):
-        destination=temporary/f'{model}-{index}';archive=temporary/f'{model}-{index}.zip'
-        try:
-            download_artifact(repository,artifact,token,archive);extract(archive,destination,{'models'})
-            source=destination/'generated/models';_,paths=check_part(source,model)
-            for path in paths:
-                target=temporary/'parts'/f'model-{model}'/'generated/models'/path.relative_to(source)
-                target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(path,target)
-            print(f'Restored {model}: validated artifact {artifact["id"]}');return True
-        except Exception as error:print(f'{model} artifact {artifact["id"]} could not be used: {error}')
-        finally:archive.unlink(missing_ok=True)
-    return False
-
-
 def main():
     token=os.environ.get('GH_TOKEN');repository=os.environ.get('GITHUB_REPOSITORY')
     if not token or not repository:raise RuntimeError('GH_TOKEN and GITHUB_REPOSITORY are required; Actions supplies both automatically.')
     successes=0
     with tempfile.TemporaryDirectory() as directory:
         temporary=Path(directory)
-        for product in sorted(FAMILIES['outlooks'][2]):
+        for product in sorted(PRODUCTS):
             try:available=restore_product(repository,product,token,temporary)
             except Exception as error:print(f'{product} update unavailable: {error}');available=False
             if available:successes+=1
             else:unavailable_product(ROOT,product)
-        models=[]
-        for model in MODELS:
-            try:
-                if restore_model(repository,model,token,temporary):models.append(model)
-            except Exception as error:print(f'{model} update unavailable: {error}')
-        if models:
-            merge(temporary/'parts',ROOT/'generated/models',allow_missing=True);successes+=len(models)
-        else:unavailable_models(ROOT)
     if not successes:raise RuntimeError('No validated product artifacts were available. Existing published website is retained.')
-    print(f'Publication assembled from {successes} independent successful product/model artifacts.')
+    print(f'Publication assembled from {successes} independent successful product artifacts.')
     return 0
 
 

@@ -7,8 +7,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT=Path(__file__).resolve().parent.parent
 SPECIALTIES=('daily','outdoor','stargazing','frost','snow','ice','comfort','confidence')
-PRODUCTS=('sunset','weather','tropical','centers','enso','analysis','ensembles','models','seasonal','optics')+tuple('specialty-'+p for p in SPECIALTIES)
-PAGES=('portfolio','sunset','outlooks','models','tropical','satellite','alerts','analysis','mos','ensembles','enso','radar','seasonal','optics')
+PRODUCTS=('sunset','weather','tropical','centers','enso','analysis','seasonal','optics')+tuple('specialty-'+p for p in SPECIALTIES)
+PAGES=('portfolio','mos','sunset','outlooks','tropical','satellite','alerts','analysis','enso','radar','seasonal','optics')
 REPOSITORY_DOWNLOADS=('assets/projects/tornado-shelter-access/map.pdf','assets/projects/norman-tornado-environments/slides.pdf','assets/projects/charlotte-land-cover/slides-web.pdf')
 
 
@@ -18,7 +18,7 @@ def static_files():
     for directory in PAGES:
         yield from sorted((ROOT/directory).glob('*.html'))
     yield from sorted((ROOT/'docs').glob('*.md'))
-    yield from sorted(p for p in (ROOT/'assets').rglob('*') if p.is_file() and p.relative_to(ROOT).as_posix() not in REPOSITORY_DOWNLOADS)
+    yield from sorted(p for p in (ROOT/'assets').rglob('*') if p.is_file() and p.stem not in ("models","ensembles","model-probe","meteogram") and p.relative_to(ROOT).as_posix() not in REPOSITORY_DOWNLOADS)
     yield ROOT/'output/pdf/christopher-horne-resume-placeholder.pdf'
     if (ROOT/'CNAME').is_file():
         yield ROOT/'CNAME'
@@ -52,8 +52,6 @@ def product_files(product,root=None):
     required=[folder/'latest.json']
     if product=='sunset':
         required.extend(folder/name for name in ('latest.png','lookup.json','lookup.bin.gz'))
-    if product=='models':
-        required.extend(folder/'airports'/name for name in ('latest.json','catalog.json'))
     missing=[p.relative_to(root).as_posix() for p in required if not p.is_file()]
     if missing:
         raise FileNotFoundError(f'{product}: missing {", ".join(missing)}. Run python -m {product} before packaging. Replace .github/workflows/sunset.yml with the matching current workflow.')
@@ -96,7 +94,7 @@ def checked_files(product=None):
 
 def package(output,zipped=False):
     output=Path(output).resolve()
-    if output==ROOT or ROOT in output.parents and output.name in ('assets','portfolio','sunset','generated'):
+    if output==ROOT or ROOT in output.parents and output.name in ('assets','portfolio','mos','sunset','generated'):
         raise ValueError('Unsafe export target')
     files=checked_files()
     if zipped:
@@ -113,10 +111,6 @@ def package(output,zipped=False):
             target=output/path.relative_to(ROOT)
             target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(path,target)
-        import sys
-        if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
-        from scripts.model_site_budget import fit_model_graphics
-        fit_model_graphics(output)
     print(f'Packaged {len(files)} static files: {output}')
 
 

@@ -4,7 +4,7 @@
   let current,sequence=0,controller,catalogPromise,selected='KCLT';
   function status(value,state='ok'){$('status').textContent=value;$('status').dataset.state=state;}
   function catalog(){
-    if(!catalogPromise)catalogPromise=fetch('../generated/models/airports/catalog.json',{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():[]).then(d=>Array.isArray(d)?d.filter(a=>/^K[A-Z0-9]{3}$/.test(a.icao)):[]).catch(()=>[]);
+    if(!catalogPromise)catalogPromise=fetch('../assets/mos-airports.json',{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():[]).then(d=>Array.isArray(d)?d.filter(a=>/^K[A-Z0-9]{3}$/.test(a.icao)):[]).catch(()=>[]);
     return catalogPromise;
   }
   function parseBulletin(raw,station,product){

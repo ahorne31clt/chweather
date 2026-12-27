@@ -1,8 +1,15 @@
-name: Hourly solar optics
+name: Solar optics outlooks
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '4 0 * * *'
+      timezone: America/New_York
+    - cron: '49 7 * * *'
+      timezone: America/New_York
+    - cron: '3 12 * * *'
+      timezone: America/New_York
+    - cron: '53 15 * * *'
+      timezone: America/New_York
   workflow_dispatch:
   push:
     branches: [main]
@@ -15,7 +22,7 @@ on:
       - 'requirements-sunset*.txt'
 
 concurrency:
-  group: hourly-optics
+  group: solar-optics
   cancel-in-progress: false
 
 permissions:

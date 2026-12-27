@@ -204,7 +204,7 @@ extrapolated over the four-hour forecast. Implementing a quantitative nowcast wo
 require cloud motion, phase/optical-depth retrievals, quality flags and independent
 verification. See NOAA's [Band 4 quick guide](https://www.star.nesdis.noaa.gov/GOES/documents/ABIQuickGuide_Band04.pdf).
 
-The hourly optics workflow uses the existing dependencies and needs no secrets. HRRR downloads
+The optics workflow uses the existing dependencies and needs no secrets. HRRR downloads
 are bounded, decoded one lead at a time, and only small sampled fields are kept;
 Five forecast samples substantially reduce downloads compared with the old
 24-hour output. Local caches older than four days are pruned. Satellite failure is
@@ -232,8 +232,8 @@ three-hourly output are interpolated to hourly valid times. The table's 0–100
 indices are unvalidated ingredient measures, not event probabilities. Contrail
 uses a 0–3 conditional aircraft-environment category instead. The PNG includes
 model-run and generation timestamps. The page filters by the chosen IANA
-time zone to show the selected calendar day. Each hourly generation covers 48
+time zone to show the selected calendar day. Each generation covers 48
 valid hours, so tomorrow can be exported in the evening before it begins.
 
-The generator is scheduled hourly at minute 17 UTC. Publication follows each
+Generation is scheduled at 12:04 AM, 7:49 AM, 12:03 PM and 3:53 PM Eastern. Hourly forecast frames remain available. Publication follows each
 successful generation, so the public page may update a few minutes later.

@@ -2,9 +2,14 @@ name: Daily weather outlooks
 
 on:
   schedule:
-    - cron: '0 8 * * *'
+    - cron: '4 0 * * *'
       timezone: America/New_York
-    - cron: '30 5,11,17,23 * * *'
+    - cron: '49 7 * * *'
+      timezone: America/New_York
+    - cron: '3 12 * * *'
+      timezone: America/New_York
+    - cron: '53 15 * * *'
+      timezone: America/New_York
   workflow_dispatch:
   push:
     branches: [main]
@@ -15,12 +20,10 @@ on:
       - 'weather/**'
       - 'specialty/**'
       - 'optics/**'
-      - 'models/**'
       - 'tropical/**'
       - 'centers/**'
       - 'enso/**'
       - 'analysis/**'
-      - 'ensembles/**'
       - 'radar/**'
       - 'scripts/**'
       - 'tests/**'

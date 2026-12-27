@@ -2,11 +2,13 @@ name: Daily sunset outlook
 
 on:
   schedule:
-    - cron: '0 8 * * *'
+    - cron: '4 0 * * *'
       timezone: America/New_York
-    - cron: '0 12 * * *'
+    - cron: '49 7 * * *'
       timezone: America/New_York
-    - cron: '0 16 * * *'
+    - cron: '3 12 * * *'
+      timezone: America/New_York
+    - cron: '53 15 * * *'
       timezone: America/New_York
   workflow_dispatch:
   push:
@@ -36,7 +38,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      SUNSET_EDITION: ${{ github.event.schedule == '0 16 * * *' && 'final' || github.event.schedule == '0 8 * * *' && 'morning' || 'update' }}
+      SUNSET_EDITION: ${{ github.event.schedule == '53 15 * * *' && 'final' || github.event.schedule == '49 7 * * *' && 'morning' || 'update' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

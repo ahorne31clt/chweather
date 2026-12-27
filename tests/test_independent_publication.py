@@ -48,14 +48,6 @@ def test_part_artifact_excludes_other_models_and_orphaned_files(tmp_path):
     assert not (tmp_path/'artifact/generated/models/old-gfs.png').exists()
 
 
-def test_unavailable_models_do_not_block_outlook_packaging(tmp_path,monkeypatch):
-    monkeypatch.setattr(export,'ROOT',tmp_path)
-    collect.unavailable_models(tmp_path)
-    paths=list(export.product_files('models'))
-    assert len(paths)==1
-    assert json.loads((tmp_path/'generated/models/latest.json').read_text())['models']==[]
-
-
 def test_artifacts_keep_family_boundaries_and_reject_path_traversal(tmp_path):
     archive=io.BytesIO()
     with ZipFile(archive,'w') as z:z.writestr('generated/sunset/latest.json','{}')
@@ -93,7 +85,6 @@ def test_publisher_keeps_other_products_when_one_product_raises(tmp_path,monkeyp
         (folder/'latest.json').write_text('{"schema_version":1,"products":[]}')
         return True
     monkeypatch.setattr(collect,'restore_product',restore)
-    monkeypatch.setattr(collect,'restore_model',lambda *args:False)
     assert collect.main()==0
     assert json.loads((tmp_path/'generated/weather/latest.json').read_text())['status']=='unavailable'
     assert json.loads((tmp_path/'generated/centers/latest.json').read_text()).get('status')!='unavailable'
